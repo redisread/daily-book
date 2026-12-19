@@ -22,7 +22,9 @@ const err=(response,status,code)=>{assert.equal(response.status,status,response.
 function startOne(port) {
   const env=Object.fromEntries(Object.entries(process.env).filter(([name])=>name!=='CONTENT_API_KEY'&&name!=='VITE_CONTENT_API_KEY'&&!name.startsWith('CLOUDFLARE_')));
   if(mode==='dev')env.VINEXT_NO_DEV_LOCK='1';
-  const args=['node_modules/vite/bin/vite.js',mode==='dev'?'dev':'preview','--mode','reader-admin-write-test','--host','127.0.0.1','--port',String(port)];
+  // This test intentionally runs two instances of the same project; Vite 8.4
+  // command locks would reject the second server.
+  const args=['node_modules/vite/bin/vite.js',mode==='dev'?'dev':'preview','--mode','reader-admin-write-test','--host','127.0.0.1','--port',String(port),'--bypass-lock'];
   const child=spawn(process.execPath,args,{cwd:root,env,detached:true,stdio:['ignore','pipe','pipe']});let phase='';
   for(const stream of [child.stdout,child.stderr])stream.on('data',chunk=>{const text=String(chunk);logs+=text;phase+=text;});
   return {child,ready:(async()=>{const origin=`http://127.0.0.1:${port}`;const deadline=Date.now()+60000;while(!stripAnsi(phase).includes(origin)){if(child.exitCode!==null)throw Error('Rate-limit test server exited');if(Date.now()>deadline)throw Error('Rate-limit test server startup timed out');await wait(100);}return origin;})()};
